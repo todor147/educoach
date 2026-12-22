@@ -1,0 +1,38 @@
+# EduCoach — Apache rules
+DirectoryIndex index.php
+Options -Indexes +FollowSymLinks
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    # Block direct web access to server-side directories
+    RewriteRule ^(includes|database|logs|docker)/ - [F,L]
+    # Never serve or run scripts from the upload folders
+    RewriteRule ^(assets|uploads)/.*\.(php[0-9]?|phtml|phar) - [F,L,NC]
+
+    # Pages removed in December 2026. Full address, or Apache adds the container's port.
+    RewriteRule ^ - [E=EC_SCHEME:http]
+    RewriteCond %{HTTP:X-Forwarded-Proto} ^https
+    RewriteRule ^ - [E=EC_SCHEME:https]
+    RewriteRule ^pages/success-stories(\.php|/.*)?$ %{ENV:EC_SCHEME}://%{HTTP_HOST}/pages/home.php [R=301,L]
+    RewriteRule ^pages/(community|coach-resources)\.php$ %{ENV:EC_SCHEME}://%{HTTP_HOST}/pages/help.php [R=301,L]
+    RewriteRule ^pages/coach-faq\.php$ %{ENV:EC_SCHEME}://%{HTTP_HOST}/pages/faq.php [R=301,L]
+</IfModule>
+
+# Block dotfiles (.env, .git, ...) and sensitive file types
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+<FilesMatch "\.(env|sql|md|log|sh|ini)$">
+    Require all denied
+</FilesMatch>
+
+
+# Assets carry ?v=<file time> (see asset()), so browsers can keep them
+<IfModule mod_headers.c>
+    <If "%{REQUEST_URI} =~ m#/assets/(css|js)/# && %{QUERY_STRING} =~ /^v=/">
+        Header set Cache-Control "public, max-age=31536000, immutable"
+    </If>
+    <ElseIf "%{REQUEST_URI} =~ m#/assets/#">
+        Header set Cache-Control "public, max-age=86400"
+    </ElseIf>
+</IfModule>
